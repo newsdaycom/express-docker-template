@@ -2,6 +2,46 @@
 
 This repository is the starter template for Newsday Docker-based Express services.
 Treat every change as something that may be copied into many future services.
+This `AGENTS.md` is also a template: when copied into an application, its first
+adaptation must describe that application while preserving the guardrails below.
+
+## Discover And Cascade Agent Instructions
+
+- Before editing, inspect the current directory and each parent directory up to
+  the filesystem root for `AGENTS.md` (including lowercase `agents.md` where used).
+  Do not stop at the Git repository root: a parent workspace or environment may
+  supply shared instructions for multiple repositories.
+- Read applicable parent guidance from outermost to innermost, then this file,
+  and any more specific guidance in directories you will change. Also follow
+  applicable instructions supplied by the surrounding execution environment.
+- Treat local guidance as an extension of inherited guidance. Preserve shared
+  security, infrastructure, deployment, approval, testing, and Git governance
+  guardrails; customization must not silently weaken or erase them. Follow the
+  instruction hierarchy of the agent environment, and surface unresolved
+  conflicts before taking an affected action.
+- In a generated application, record the applicable parent guidance locations
+  and their scope in this file. Do not invent parent instructions when none
+  exist. Recheck the actual parent directories when the application moves or
+  the environment changes; recorded paths are not a substitute for discovery.
+
+## Feature Branches, Atomic Commits, And Early Pull Requests
+
+- Work on a feature branch based on the intended release baseline. Use a ticket
+  key in the branch name when one is provided; do not invent one. Keep unrelated
+  work separate and preserve existing user changes.
+- Make atomic commits: each commit should contain one coherent, reviewable
+  change with its necessary documentation and validation. Inspect the staged
+  diff, stage only intended files, and avoid bundling unrelated cleanup.
+- Open a draft pull request early, once the first coherent commit has passed
+  its applicable validation, and continue work on that branch. Include the
+  purpose, scope, validation evidence, remaining work, and known limitations;
+  keep the description current as the implementation changes.
+- Mark the pull request ready only after applicable quality gates pass. A draft
+  pull request does not waive image qualification, deployment, infrastructure,
+  proxy, or production authorization requirements.
+- Never merge `stage` or `origin/stage` into a feature branch. Feature changes
+  flow into stage. Resolve stage integration conflicts on a separate branch
+  based on `origin/stage`, keeping the feature branch on its release baseline.
 
 ## Core Expectations
 
@@ -26,8 +66,32 @@ If a branch does not include a ticket key, use a concise imperative commit subje
 
 When this template is copied or renamed for a real service, replace template placeholders immediately. Do not leave generic names, example commands, or unused starter files in place.
 
+The first pass in a generated application must adapt this `AGENTS.md` before
+implementation work begins:
+
+- Discover inherited instructions using the cascade above, then inspect the
+  application's existing README, code, scripts, configuration, and deployment
+  documentation. Use verified facts and identify unknowns explicitly.
+- Replace the template introduction and template-only expectations with the
+  application's purpose, boundaries, ownership, runtime, directory layout,
+  development commands, validation commands, and operational requirements.
+  Retain template provenance without describing a real service as a generic
+  starter repository.
+- Preserve the substantive guardrails in this file and applicable parent
+  instructions, including feature branches, atomic commits, early draft PRs,
+  security, documentation, testing, shared image builders, multi-architecture
+  support, and deployment authorization. Remove obsolete examples and
+  placeholders without removing the rules they illustrate.
+- Commit the application-specific agent guidance as the first atomic change
+  and open the early draft PR under the governance above. Keep this file current
+  as the application's verified workflows evolve.
+
+When maintaining the upstream Express Docker template itself, keep this guidance
+generic; application-specific adaptation belongs in the generated application.
+
 Revise at minimum:
 
+- `AGENTS.md` using the first-pass requirements above.
 - Repository name, package name, service name, Docker image name, Compose service name, container name, and hostname.
 - README title, project purpose, ownership, support path, quick start commands, local URLs, deployment notes, and troubleshooting guidance.
 - `docs/` files so they describe the real architecture, configuration, development workflow, operations model, testing strategy, and external contracts.

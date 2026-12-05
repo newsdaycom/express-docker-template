@@ -41,3 +41,25 @@ Keep service-specific incident response notes outside this template until a real
 ## Multi-architecture build contract
 
 The default publication path builds AMD64 and ARM64 together. Stage builds require a clean checkout matching origin/stage, with feature branches based on the canonical release baseline. Use unique build tags and deploy the verified index digest; local OCI/load checks are explicitly separate from publication. See [multi-architecture guide](multiarch.md) for inputs, stage promotion, failure handling and contract tests.
+
+
+### Nested Docker contexts
+
+`BUILD_CONTEXT` and `BUILD_DOCKERFILE` optionally select an existing repository
+context and Dockerfile. Relative values resolve from the packaged `build-image`
+directory, so callers do not depend on their current shell directory. Defaults
+remain that directory and its `Dockerfile`. Both inputs must stay inside the
+selected Git checkout; Dockerfile symlinks are refused. Buildx platform, clean
+source, explicit environment, tagging, publication and verified-result contracts
+remain unchanged. Do not copy or fork the shared builder for a nested service.
+
+For a service under `vectorization-service/` whose CPU Dockerfile copies shared
+repository contracts, the invocation shape is:
+
+```bash
+ENV=prod REPO_NAME=newsday/example-service BUILD_CONTEXT=.. BUILD_DOCKERFILE=Dockerfile.cpu ./vectorization-service/build-image
+```
+
+This is an input example, not publication authorization or a completed build.
+The focused mocked Docker/Git contract suite covers nested resolution and rejects
+out-of-checkout, missing and symlink Dockerfiles before invoking Docker.

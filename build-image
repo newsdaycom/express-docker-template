@@ -3,7 +3,9 @@
 # Production builds/deployments require their separate authorization.
 # Usage: ENV=stage REPO_NAME=newsday/example-service ./build-image
 # Inputs: BUILD_OUTPUT=push (default), oci, or load; BUILD_PLATFORMS defaults to
-# linux/amd64,linux/arm64. OCI requires an absolute BUILD_OUTPUT_PATH outside Git.
+# linux/amd64,linux/arm64. BUILD_CONTEXT and BUILD_DOCKERFILE default to the
+# script directory and its Dockerfile; overrides resolve from that directory and
+# must stay inside the Git checkout. OCI output stays outside Git.
 # Publication requires clean origin/stage; BUILD_QUALIFICATION=1 permits local candidate testing.
 # Outputs: source SHA and verified registry digest, or an explicit local artifact.
 # Side effects: Buildx builds target-native layers (possibly emulated); push can
@@ -18,6 +20,19 @@ fail() { printf 'BUILD FAILED: %s\n' "$*" >&2; exit 1; }
 [[ "$REPO_NAME" != *DOCKERHUBUSER* && "$REPO_NAME" != *REPO_NAME* ]] || fail 'Replace the template image repository'
 [[ "$REPO_NAME" =~ ^[A-Za-z0-9._:/-]+$ ]] || fail 'Invalid image repository'
 SOURCE_SHA="$(git rev-parse HEAD)"
+GIT_ROOT="$(git rev-parse --show-toplevel)"
+# Nested services may package repository-level contracts without a private fork
+# of this builder. Resolve physical paths and reject inputs outside this checkout.
+CONTEXT_INPUT="${BUILD_CONTEXT:-$SCRIPT_DIR}"
+DOCKERFILE_INPUT="${BUILD_DOCKERFILE:-$SCRIPT_DIR/Dockerfile}"
+[[ "$CONTEXT_INPUT" == /* ]] || CONTEXT_INPUT="$SCRIPT_DIR/$CONTEXT_INPUT"
+[[ "$DOCKERFILE_INPUT" == /* ]] || DOCKERFILE_INPUT="$SCRIPT_DIR/$DOCKERFILE_INPUT"
+CONTEXT_DIR="$(cd -- "$CONTEXT_INPUT" && pwd -P)" || fail 'BUILD_CONTEXT must be an existing directory'
+DOCKERFILE_PARENT="$(cd -- "$(dirname -- "$DOCKERFILE_INPUT")" && pwd -P)" || fail 'BUILD_DOCKERFILE parent must exist'
+DOCKERFILE_PATH="$DOCKERFILE_PARENT/$(basename -- "$DOCKERFILE_INPUT")"
+case "$CONTEXT_DIR" in "$GIT_ROOT"|"$GIT_ROOT"/*) ;; *) fail 'BUILD_CONTEXT must stay inside the source checkout' ;; esac
+case "$DOCKERFILE_PATH" in "$GIT_ROOT"/*) ;; *) fail 'BUILD_DOCKERFILE must stay inside the source checkout' ;; esac
+[[ -f "$DOCKERFILE_PATH" && ! -L "$DOCKERFILE_PATH" ]] || fail 'BUILD_DOCKERFILE must be a regular non-symlink file'
 [[ -z "${BUILD_SOURCE_SHA:-}" || "$BUILD_SOURCE_SHA" == "$SOURCE_SHA" ]] || fail 'BUILD_SOURCE_SHA does not match HEAD'
 [[ -z "${DEPLOY_SOURCE_SHA:-}" || "$DEPLOY_SOURCE_SHA" == "$SOURCE_SHA" ]] || fail 'DEPLOY_SOURCE_SHA does not match HEAD'
 # Test uncommitted candidates locally before committing or creating a PR.
@@ -46,7 +61,7 @@ TAG="${BUILD_TAG:-${ENV}-build-${SOURCE_SHA:0:12}-$(date -u '+%Y%m%d%H%M%S')}"
 [[ "$TAG" != latest && "$TAG" != stage && "$TAG" != production ]] || fail 'Use a unique immutable build tag'
 REF="${REPO_NAME}:${TAG}"
 docker buildx version >/dev/null
-ARGS=(buildx build --platform "$PLATFORMS" --tag "$REF"
+ARGS=(buildx build --platform "$PLATFORMS" --tag "$REF" --file "$DOCKERFILE_PATH"
   --build-arg "ENV=$ENV" --build-arg "TARGETENV=$ENV" --build-arg "BUILD_VERSION=$TAG"
   --label "org.opencontainers.image.revision=$SOURCE_SHA"
   --label "org.newsday.source.dirty=$DIRTY")
@@ -72,10 +87,12 @@ case "$OUTPUT" in
   *) fail 'BUILD_OUTPUT must be push, oci or load' ;;
 esac
 printf 'BUILD SOURCE: %s\nBUILD PLATFORMS: %s\n' "$SOURCE_SHA" "$PLATFORMS"
-docker "${ARGS[@]}" .
+docker "${ARGS[@]}" "$CONTEXT_DIR"
 if [[ "$OUTPUT" == push ]]; then
   DIGEST="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$REF")"
   [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || fail 'Registry did not return a valid index digest'
+  # The Node program owns its template literals; the shell must not expand them.
+  # shellcheck disable=SC2016
   ACTUAL="$(docker buildx imagetools inspect --format '{{json .Image}}' "$REF" | node -e '
     let input = "";
     process.stdin.on("data", (chunk) => input += chunk);

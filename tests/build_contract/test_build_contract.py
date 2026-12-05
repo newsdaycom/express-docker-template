@@ -23,6 +23,7 @@ class BuildContract(unittest.TestCase):
         self.repo.mkdir()
         source = Path(__file__).resolve().parents[2] / 'build-image'
         shutil.copyfile(source, self.repo / 'build-image')
+        (self.repo / 'Dockerfile').write_text('FROM scratch\n')
         self.git('init', '-q')
         self.git('config', 'user.email', 'fixture@example.invalid')
         self.git('config', 'user.name', 'Build contract fixture')
@@ -55,7 +56,7 @@ if args[:3] == ['buildx', 'imagetools', 'inspect']:
                     'REPO_NAME': 'example.invalid/service'}
         for key in ['BUILD_SOURCE_SHA', 'BUILD_OUTPUT', 'BUILD_OUTPUT_PATH',
                     'BUILD_PLATFORMS', 'BUILD_TAG', 'DOCKER_BUILD_EXIT',
-                    'REGISTRY_DIGEST', 'REGISTRY_PLATFORMS', 'DEPLOY_SOURCE_SHA', 'DEPLOY_RESULT_FILE', 'BUILDX_BUILDER']:
+                    'REGISTRY_DIGEST', 'REGISTRY_PLATFORMS', 'DEPLOY_SOURCE_SHA', 'DEPLOY_RESULT_FILE', 'BUILDX_BUILDER', 'BUILD_CONTEXT', 'BUILD_DOCKERFILE']:
             self.env.pop(key, None)
 
     def tearDown(self):
@@ -87,6 +88,46 @@ if args[:3] == ['buildx', 'imagetools', 'inspect']:
         self.assertIn('--push', call)
         self.assertIn('org.opencontainers.image.revision=' + self.sha, call)
         self.assertIn('BUILD DIGEST: example.invalid/service@sha256:', result.stdout)
+
+    def test_nested_service_can_select_repository_context_and_cpu_dockerfile(self):
+        """Monorepo inputs are explicit and resolved from the packaged script."""
+        service = self.repo / 'nested-service'
+        service.mkdir()
+        shutil.copyfile(self.repo / 'build-image', service / 'build-image')
+        (service / 'Dockerfile.cpu').write_text('FROM scratch\n')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'nested service fixture')
+        result = subprocess.run(['bash', './nested-service/build-image'], cwd=self.repo,
+                                env={**self.env, 'ENV':'prod', 'BUILD_CONTEXT':'..', 'BUILD_DOCKERFILE':'Dockerfile.cpu'},
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        call = next(x for x in self.arguments() if x[:2] == ['buildx', 'build'])
+        self.assertEqual(call[-1], str(self.repo))
+        self.assertEqual(call[call.index('--file')+1], str(service/'Dockerfile.cpu'))
+
+    def test_context_outside_source_checkout_is_rejected(self):
+        """A relative traversal cannot package another workspace or credentials."""
+        result = self.invoke(BUILD_CONTEXT='..')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.arguments(), [])
+
+    def test_dockerfile_outside_source_checkout_is_rejected(self):
+        """Custom Dockerfiles have the same source boundary as the context."""
+        file = self.root / 'Dockerfile'
+        file.write_text('FROM scratch\n')
+        self.assertNotEqual(self.invoke(BUILD_DOCKERFILE=str(file)).returncode, 0)
+        self.assertEqual(self.arguments(), [])
+
+    def test_missing_and_symlink_dockerfiles_are_rejected(self):
+        """Neither a typo nor symlink escape can reach the Docker daemon."""
+        self.assertNotEqual(self.invoke(BUILD_DOCKERFILE='missing').returncode, 0)
+        file = self.root / 'Dockerfile'
+        file.write_text('FROM scratch\n')
+        (self.repo/'Dockerfile.link').symlink_to(file)
+        self.git('add', '.')
+        self.git('commit', '-qm', 'symlink fixture')
+        self.assertNotEqual(self.invoke(ENV='prod', BUILD_DOCKERFILE='Dockerfile.link').returncode, 0)
+        self.assertEqual(self.arguments(), [])
 
     def test_dirty_source_is_rejected_before_docker(self):
         """Never build uncommitted stage content under a committed SHA."""

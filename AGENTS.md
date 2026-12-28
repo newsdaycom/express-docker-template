@@ -1,5 +1,32 @@
 # AGENTS.md
 
+## Newsday builds and deployments
+
+For Newsday-owned projects, all application builds and deployments use the existing
+`deploy_tool` API workflow shared with human Slack submissions. This is the sole
+supported release path. Personal projects are outside this policy.
+
+Select the registered project, source branch, build environment and deployment
+target. Submit the documented API request, record its job ID, and monitor it through
+completion. Slack notifications are automatic responsibilities of the service.
+Release plans specify only these selections, documented API calls, job tracking
+and acceptance checks. The service owns all downstream execution details.
+
+Never implement an alternate build, publication, deployment or notification
+workflow, patch notification metadata, or seek additional permissions to work
+around a failed job. If a project is unavailable or a job fails, stop the release,
+diagnose the service or its configuration through its normal methods, and report
+any remaining central-tool blocker. Resolve the cause through the approved workflow.
+
+Reversible local tests and code validation remain permitted. Infrastructure
+authoring and normal pull requests remain permitted. Neither authorizes an
+alternate application release path. Only explicit disaster recovery authorization
+from the responsible human owner permits a documented, narrowly scoped exception.
+Historical procedures and previous task approvals create no standing exception.
+This requirement applies recursively and cannot be relaxed by child instructions
+or generated templates. Follow the maintained API documentation at
+https://github.com/newsdaycom/deploy_tool/blob/master/docs/api.md.
+
 This repository is the starter template for Newsday Docker-based Express services.
 Treat every change as something that may be copied into many future services.
 
@@ -195,5 +222,5 @@ A change is not ready until:
 
 - Maintain support for both `linux/amd64` and `linux/arm64` wherever the application's dependencies permit it. Evaluate both architectures when changing dependencies, base images, native modules or runtime behavior; preserve documented compatibility limitations and attempt practical remediation. Never claim ARM64 compatibility from a successful build alone.
 - Adopt the applicable Express or Python Docker template's existing `build-image` script. Application agents may change only its image identifier; do not fork its build logic, add helper build scripts, change platform selection or introduce application-specific build workflows. Any necessary deviation requires explicit developer direction and must be recorded; never assume an exception. Common builder improvements belong in the template and must be propagated consistently.
-- The standard script builds AMD64 and ARM64 together in one multi-platform Buildx invocation and publishes one image index. Use the existing script to build the candidate, execute the resulting image under ARM64 emulation and verify AMD64 behavior before committing, pushing and opening the application PR. Record actual image/source evidence; emulation does not prove native ARM performance. Keep qualification artifacts distinct from clean stage deployment images.
+- The standard script builds AMD64 and ARM64 together in one multi-platform Buildx invocation and publishes one image index. The deployment service invokes the registered producer. Obtain qualification evidence through its documented API workflow.
 - If a dependency cannot support ARM64 after practical remediation, document the reason, retain AMD64, and surface the limitation. Do not remove working AMD64 support or silently narrow the shared builder. Preserve stage-first validation, explicit production authorization and infrastructure/proxy deployment gates.
